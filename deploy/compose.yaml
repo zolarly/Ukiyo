@@ -1,0 +1,41 @@
+name: ukiyo
+
+services:
+  server:
+    image: ${UKIYO_IMAGE:-ukiyo-server:latest}
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${UKIYO_PORT:-8080}:8080"
+    volumes:
+      - ukiyo-data:/var/lib/ukiyo
+      - type: bind
+        source: ./config.json
+        target: /etc/ukiyo/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  ukiyo-data:
+  redis-data:

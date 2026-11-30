@@ -2,6 +2,10 @@
 /server/ukiyo
 /server/ukiyo.exe
 /server/config.json
+/deploy/config.json
+/deploy/.env
+/ukiyo-images.tar
+/app/.kotlin/
 .idea/
 /docs/
 /server/key

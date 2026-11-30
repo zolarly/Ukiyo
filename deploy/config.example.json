@@ -1,0 +1,7 @@
+{
+  "data_dir": "/var/lib/ukiyo",
+  "redis_addr": "redis:6379",
+  "jwt_secret": "",
+  "android_package": "io.github.zolarly.ukiyo",
+  "android_cert_sha256": ""
+}

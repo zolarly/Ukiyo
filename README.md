@@ -39,6 +39,53 @@ ukiyo.server=http://192.168.x.x:8090
 | `android_package` | 空 | App 包名，用于 App Links |
 | `android_cert_sha256` | 空 | App 签名证书的 SHA-256 指纹，用于 App Links |
 
+## 部署（Docker Compose + Nginx）
+
+在项目根目录构建并导出 Linux 镜像。`--platform` 要与服务器架构一致。
+
+```sh
+docker build --platform linux/amd64 -t ukiyo-server:latest server
+docker pull --platform linux/amd64 redis:7.4-alpine
+docker save -o ukiyo-images.tar ukiyo-server:latest redis:7.4-alpine
+```
+
+把镜像归档和 `deploy/` 下的 `compose.yaml`、`config.example.json` 传到服务器上的同一目录。
+首次部署时，将样例复制为 `config.json`，用 `openssl rand -hex 32` 生成 `jwt_secret` 并填入，给容器用户所在的 `65532` 组读权限。
+更新时沿用这份配置，保留登录令牌使用的密钥。使用 App Links 时，`android_cert_sha256` 填写实际发布版签名证书的 SHA-256 指纹。
+
+```sh
+# 首次部署，填好 config.json 后执行
+sudo chown root:65532 config.json
+sudo chmod 640 config.json
+
+# 首次部署和更新都执行
+sudo docker load -i ukiyo-images.tar
+sudo docker compose up -d --wait
+```
+
+可以先运行 `sudo docker compose up -d --wait redis`，单独启动 Redis。Compose 使用两个命名卷保存 Redis、SQLite 和上传文件。
+Go 后端只监听宿主机的 `127.0.0.1:8080`，Redis 仅在 Compose 网络内可访问。
+要调整宿主机端口，可在部署目录的 `.env` 设置 `UKIYO_PORT`，并同步修改 Nginx 的代理端口。
+如果构建时使用了其他镜像标签，在 `.env` 中把 `UKIYO_IMAGE` 设为导入的镜像名和标签。
+
+在域名的 HTTPS 站点中配置以下 Nginx 指令。`X-Forwarded-For` 使用 Nginx 看到的客户端地址，后端据此做 IP 限流。
+关闭上传请求缓冲后，文件可以直接流到后端，Nginx 无需先把整份上传暂存一遍。
+
+```nginx
+client_max_body_size 300m;
+
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_request_buffering off;
+}
+```
+
+运行 `sudo nginx -t && sudo systemctl reload nginx` 使配置生效。发布 App 时，把 `ukiyo.server` 设为已验证可访问的 HTTPS 地址。
+
 ## 部署（Linux + systemd + Caddy）
 
 ```sh
