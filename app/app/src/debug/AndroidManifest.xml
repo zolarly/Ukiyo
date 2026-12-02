@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- 局域网联调用 http；release 包不包含这个文件，只能走 HTTPS -->
-    <application android:usesCleartextTraffic="true">
+    <!-- 局域网联调用 http intent-filter；cleartext 已在主 Manifest 全局允许 -->
+    <application>
         <activity android:name=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
