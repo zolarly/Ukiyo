@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.zolarly.ukiyo.Prefs
 import io.github.zolarly.ukiyo.net.Api
@@ -45,10 +46,14 @@ private val usernameRe = Regex("[A-Za-z0-9_]{3,20}")
 fun LoginScreen(prefs: Prefs, onDone: () -> Unit, onCancel: () -> Unit) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var showPwd by remember { mutableStateOf(false) }
+    var registering by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val valid = usernameRe.matches(username) && password.length >= 8
+    val mismatch = registering && confirm != password
+    val valid = usernameRe.matches(username) && password.length >= 8 && !mismatch
 
     fun submit(register: Boolean) {
         busy = true
@@ -77,7 +82,7 @@ fun LoginScreen(prefs: Prefs, onDone: () -> Unit, onCancel: () -> Unit) {
     ) {
         TextAction("返回", onCancel, Dim)
         Spacer(Modifier.height(48.dp))
-        Text("登录", style = MaterialTheme.typography.displayMedium, color = Moon)
+        Text(if (registering) "注册" else "登录", style = MaterialTheme.typography.displayMedium, color = Moon)
         Text("发送需要账号，接收不需要。服务器 ${prefs.server.substringAfter("://")}", style = MaterialTheme.typography.bodyMedium, color = Dim)
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
@@ -94,15 +99,40 @@ fun LoginScreen(prefs: Prefs, onDone: () -> Unit, onCancel: () -> Unit) {
             onValueChange = { password = it },
             label = { Text("密码") },
             supportingText = { Text("至少 8 位") },
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            visualTransformation = if (showPwd) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = if (showPwd) KeyboardType.Text else KeyboardType.Password),
+            trailingIcon = { TextAction(if (showPwd) "隐藏" else "显示", { showPwd = !showPwd }, Dim) },
             singleLine = true,
             shape = field,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (registering) {
+            OutlinedTextField(
+                value = confirm,
+                onValueChange = { confirm = it },
+                label = { Text("确认密码") },
+                supportingText = {
+                    Text(
+                        if (mismatch) "两次输入的密码不一致" else "再输入一次密码",
+                        color = if (mismatch) Ember else Dim,
+                    )
+                },
+                visualTransformation = if (showPwd) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = if (showPwd) KeyboardType.Text else KeyboardType.Password),
+                trailingIcon = { TextAction(if (showPwd) "隐藏" else "显示", { showPwd = !showPwd }, Dim) },
+                singleLine = true,
+                shape = field,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         error?.let { Text(it, color = Ember) }
-        GlowButton("登录", { submit(register = false) }, Modifier.fillMaxWidth(), enabled = valid && !busy)
-        GhostButton("注册新账号", { submit(register = true) }, Modifier.fillMaxWidth(), enabled = valid && !busy)
+        GlowButton(if (registering) "注册" else "登录", { submit(registering) }, Modifier.fillMaxWidth(), enabled = valid && !busy)
+        GhostButton(
+            if (registering) "返回登录" else "注册新账号",
+            { registering = !registering; error = null },
+            Modifier.fillMaxWidth(),
+            enabled = !busy,
+        )
         Spacer(Modifier.height(24.dp))
     }
 }
