@@ -42,6 +42,7 @@ class ReceiveViewModel(app: Application) : AndroidViewModel(app) {
     private var info: ShareInfo? = null
     private var urls: List<String>? = null
     private var job: Job? = null
+    val busy get() = job?.isActive == true
     private val savedIndexes = mutableSetOf<Int>()
 
     fun open(link: ShareLink) {

@@ -20,6 +20,10 @@ class Prefs(context: Context) {
     val username get() = sp.getString("username", null)
     val loggedIn get() = refresh != null
 
+    var lastUpdateCheck: Long
+        get() = sp.getLong("lastUpdateCheck", 0)
+        set(value) = sp.edit { putLong("lastUpdateCheck", value) }
+
     fun saveLogin(t: Tokens) = sp.edit {
         putString("access", t.access)
         putString("refresh", t.refresh)

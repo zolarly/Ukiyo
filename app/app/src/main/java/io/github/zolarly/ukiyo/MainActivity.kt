@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
@@ -44,23 +45,28 @@ import io.github.zolarly.ukiyo.net.Api
 import io.github.zolarly.ukiyo.net.ShareLink
 import io.github.zolarly.ukiyo.net.findShareLink
 import io.github.zolarly.ukiyo.receive.ReceiveTab
+import io.github.zolarly.ukiyo.receive.ReceiveViewModel
 import io.github.zolarly.ukiyo.send.SendScreen
 import io.github.zolarly.ukiyo.send.UploadState
 import io.github.zolarly.ukiyo.ui.SealBar
 import io.github.zolarly.ukiyo.ui.Sky
 import io.github.zolarly.ukiyo.ui.pageMotion
 import io.github.zolarly.ukiyo.ui.theme.UkiyoTheme
+import io.github.zolarly.ukiyo.update.UpdateDialog
+import io.github.zolarly.ukiyo.update.UpdateViewModel
 import java.io.File
 
 // 顶层变量相当于 Java 的静态字段：进程活着就一直在，只在进程新启动时清理一次缓存，
 // Activity 重建（比如切换深色模式）不会误删正在下载的文件。
-private var receiveCacheCleared = false
+private var cacheCleared = false
 
 private const val SEND = 0
 private const val RECEIVE = 1
 private const val MINE = 2
 
 class MainActivity : ComponentActivity() {
+    private val updates by viewModels<UpdateViewModel>()
+    private val receiver by viewModels<ReceiveViewModel>()
     private val prefs by lazy { Prefs(this) }
     private var tab by mutableIntStateOf(SEND)
     private var sending by mutableStateOf<List<Uri>>(emptyList())
@@ -111,9 +117,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         Api.init(prefs)
         account = prefs.username
-        if (!receiveCacheCleared) {
+        if (!cacheCleared) {
             File(cacheDir, "receive").deleteRecursively()
-            receiveCacheCleared = true
+            File(cacheDir, "updates").deleteRecursively()
+            cacheCleared = true
         }
         setContent {
             UkiyoTheme {
@@ -151,6 +158,7 @@ class MainActivity : ComponentActivity() {
                                         visible = pager.settledPage == MINE,
                                         onLogin = { afterLogin = {} },
                                         onAccountChange = { account = prefs.username },
+                                        onCheckUpdates = { updates.checkForUpdates() },
                                     )
                                 }
                             }
@@ -182,6 +190,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                UpdateDialog(updates) { receiving != null && receiver.busy }
                 val uploading = upload is UploadState.Uploading
                 BackHandler(enabled = loginOpen || tab != SEND || (sending.isNotEmpty() && !uploading)) {
                     when {
@@ -194,6 +203,13 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (savedInstanceState == null) handleIntent(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (sending.isEmpty() && receiving == null && afterLogin == null && !Transfers.busy) {
+            updates.checkForUpdates(automatic = true)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

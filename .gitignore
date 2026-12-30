@@ -10,4 +10,6 @@
 /docs/
 /server/key
 /app/app/release
-
+*.jks
+*.keystore
+*.p12

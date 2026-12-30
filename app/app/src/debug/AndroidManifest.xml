@@ -2,8 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- 局域网联调用 http intent-filter；cleartext 已在主 Manifest 全局允许 -->
     <application>
-        <activity android:name=".MainActivity">
-            <intent-filter>
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />

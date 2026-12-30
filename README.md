@@ -43,6 +43,50 @@ ukiyo.server=http://192.168.x.x:8090
 
 升级已有部署时，请将实际使用的 `config.json` 中的 `max_upload_mb` 改为 `512`，保留原来的密钥和其他配置。同步更新后端和反向代理，代理的请求体上限至少应为文件额度加 1 MiB。只更新 App 无法提高服务器上限。
 
+## 安卓 App 自动更新
+
+首次上线时，旧版用户需要手动下载一次 [Ukiyo.apk](https://github.com/zolarly/Ukiyo/releases/latest/download/Ukiyo.apk)，直接覆盖安装。**沿用之前发布 APK 的签名密钥**，包名保持 `io.github.zolarly.ukiyo`。签名不同的包无法直接覆盖。若以前发的是 Android Studio 的调试包，先核对签名，再安排迁移。不要把调试密钥当作长期发布密钥。
+
+之后打开 App 会自动检查更新，检查成功后 24 小时内不再自动检查。也可以在「我的 → 检查更新」随时检查，无需登录。用户点「下载更新」后，App 会校验大小、SHA-256、包名、版本号和签名。首次安装可能需要在系统设置中允许 Ukiyo 安装应用，返回后在系统安装器中确认更新。覆盖安装会保留本地设置和登录数据，请先保存需要的接收文件。
+
+更新来自公开的 [GitHub Releases](https://github.com/zolarly/Ukiyo/releases)，与「更换服务器」无关。手机需要能访问 GitHub 和它的下载服务。检查失败不影响文件传输。只更新安卓代码时无需重新部署 Go 服务，涉及后端改动时仍需另行部署。
+
+### 首次配置发布
+
+在 GitHub 仓库的 Settings → Environments 中建立 `android-release` 环境，限制为受信任的发布标签，并设置以下内容。请离线备份密钥库和密码，不要提交到仓库。
+
+| 类型 | 名称 | 值 |
+|---|---|---|
+| Variable | `UKIYO_SERVER` | 正式文件服务器的 HTTPS 地址，例如 `https://share.example.com`，末尾不带斜杠 |
+| Secret | `ANDROID_KEYSTORE_BASE64` | 原发布密钥库文件的 Base64 内容 |
+| Secret | `ANDROID_STORE_PASSWORD` | 密钥库密码 |
+| Secret | `ANDROID_KEY_ALIAS` | 签名密钥别名 |
+| Secret | `ANDROID_KEY_PASSWORD` | 签名密钥密码，与库密码相同时也要填 |
+
+Windows 上可以用 PowerShell 将密钥库编码后复制到剪贴板，粘贴到对应 Secret 后清空剪贴板。
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("D:\keys\ukiyo.jks")) | Set-Clipboard
+```
+
+如果不确定之前用了哪把密钥，可以在发版前分别查看旧 APK 和密钥库的证书。将下面的路径和别名换成实际值，比较两边的 SHA-256 指纹（忽略大小写和冒号）。指纹不一致时先找回原密钥，不要让用户卸载。
+
+```powershell
+& "D:\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --print-certs .\old.apk
+keytool -list -v -keystore "D:\keys\ukiyo.jks" -alias ukiyo
+```
+
+### 发布新版本
+
+先把待发布的代码和 [工作流](.github/workflows/android-release.yml) 提交到仓库，在对应提交上打一个递增的版本标签并推送。
+
+```sh
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+在仓库 Actions → Android Release 查看结果。流水线会跑单元测试、构建正式包、签名并校验，再将 `Ukiyo.apk` 和 `ukiyo.json` 一起发布为最新正式版。首次发布后确认上述下载链接可用，再让用户安装。下一次使用 `v1.1.1` 等更高的标签，无需手改 Gradle。标签格式为 `v主版本.次版本.修订号`，主版本为 1 至 99999，后两段各为 0 至 99，均不补零。安卓版本码按 `主版本 × 10000 + 次版本 × 100 + 修订号` 生成。
+
 ## 部署（Docker Compose + Nginx）
 
 在项目根目录构建并导出 Linux 镜像。`--platform` 要与服务器架构一致。

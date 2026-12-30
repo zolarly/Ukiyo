@@ -15,8 +15,13 @@ android {
         applicationId = "io.github.zolarly.ukiyo"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        val version = providers.gradleProperty("ukiyo.version").getOrElse("1.1.0")
+        require(version.matches(Regex("""[1-9][0-9]{0,4}(\.(0|[1-9][0-9]?)){2}"""))) {
+            "ukiyo.version 应为 1.1.0 这样的版本号，次版本号和修订号不能超过 99"
+        }
+        val (major, minor, patch) = version.split('.').map(String::toInt)
+        versionCode = major * 10000 + minor * 100 + patch
+        versionName = version
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val server = providers.gradleProperty("ukiyo.server").get()

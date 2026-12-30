@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,12 +52,20 @@ import kotlinx.coroutines.launch
 
 /** 「我的」页：账号、服务器，以及 24 小时内发出的分享。[visible] 变成 true 时重新拉取列表。 */
 @Composable
-fun MineScreen(prefs: Prefs, account: String?, visible: Boolean, onLogin: () -> Unit, onAccountChange: () -> Unit) {
+fun MineScreen(
+    prefs: Prefs,
+    account: String?,
+    visible: Boolean,
+    onLogin: () -> Unit,
+    onAccountChange: () -> Unit,
+    onCheckUpdates: () -> Unit,
+) {
     var editServer by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         PageHeader(account ?: "未登录", "服务器 ${prefs.server.substringAfter("://")}")
-        Row(Modifier.padding(bottom = 8.dp)) {
+        FlowRow(Modifier.padding(bottom = 8.dp)) {
             TextAction("更换服务器", { editServer = true })
+            TextAction("检查更新", onCheckUpdates)
             if (account != null) {
                 TextAction("退出登录", {
                     Api.logout()

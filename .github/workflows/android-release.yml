@@ -1,0 +1,80 @@
+name: Android Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: android-release
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Check release settings
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UKIYO_SERVER: ${{ vars.UKIYO_SERVER }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[1-9][0-9]{0,4}(\.(0|[1-9][0-9]?)){2}$ ]] || { echo 'Expected v1.1.0 or similar'; exit 1; }
+          [[ "$UKIYO_SERVER" =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?$ ]] || { echo 'Set UKIYO_SERVER to the HTTPS origin'; exit 1; }
+          latest=$(gh release list --exclude-drafts --exclude-pre-releases --json isLatest,tagName --jq '.[] | select(.isLatest) | .tagName')
+          if [[ -n "$latest" ]]; then
+            [[ "$latest" != "$GITHUB_REF_NAME" ]]
+            printf '%s\n' "$latest" "$GITHUB_REF_NAME" | sort -V -C || { echo "Version must exceed $latest"; exit 1; }
+          fi
+
+      - name: Test and build
+        working-directory: app
+        env:
+          UKIYO_SERVER: ${{ vars.UKIYO_SERVER }}
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.1' 'build-tools;36.0.0'
+          bash gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease \
+            "-Pukiyo.version=${GITHUB_REF_NAME#v}" "-Pukiyo.server=$UKIYO_SERVER"
+
+      - name: Sign and verify APK
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          store=$(mktemp)
+          trap 'rm -f "$store"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$store"
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$signer" sign --ks "$store" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out Ukiyo.apk app/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$signer" verify --verbose --print-certs Ukiyo.apk
+
+      - name: Publish package and update manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jq -e --arg version "${GITHUB_REF_NAME#v}" --argjson size "$(stat -c %s Ukiyo.apk)" \
+            --arg sha256 "$(sha256sum Ukiyo.apk | cut -d' ' -f1)" \
+            '.elements[0] | select(.versionName == $version and $size > 0 and $size <= 268435456)
+             | {versionName, versionCode, size: $size, sha256: $sha256}' \
+            app/app/build/outputs/apk/release/output-metadata.json > ukiyo.json
+          gh release create "$GITHUB_REF_NAME" Ukiyo.apk ukiyo.json \
+            --verify-tag --latest --title "Ukiyo ${GITHUB_REF_NAME#v}" --generate-notes
