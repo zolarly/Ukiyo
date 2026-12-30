@@ -16,7 +16,6 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.Ukiyo">
         <activity
             android:name=".MainActivity"
@@ -47,7 +46,10 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="${ukiyoHost}" android:pathPrefix="/s/" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <!-- 分享码固定 22 位，避免接管 /s/{token}/0 等文件下载链接。 -->
+                <data android:host="${ukiyoHost}" android:pathPattern="/s/......................" />
             </intent-filter>
         </activity>
         <provider

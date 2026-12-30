@@ -3,14 +3,23 @@ package io.github.zolarly.ukiyo
 import android.content.Context
 import androidx.core.content.edit
 import io.github.zolarly.ukiyo.net.Tokens
+import io.github.zolarly.ukiyo.net.serverOrigin
 
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("ukiyo", Context.MODE_PRIVATE)
 
+    init {
+        // 同一台服务器换用域名，升级时保留登录状态。
+        sp.getString("server", null)?.let { old ->
+            val migrated = serverOrigin(old)
+            if (migrated != old) sp.edit { putString("server", migrated) }
+        }
+    }
+
     var server: String
         get() = sp.getString("server", null) ?: BuildConfig.DEFAULT_SERVER
         set(value) {
-            val v = value.trim().trimEnd('/')
+            val v = serverOrigin(value)
             if (v != server) clearLogin()
             sp.edit { putString("server", v) }
         }

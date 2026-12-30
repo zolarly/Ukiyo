@@ -24,9 +24,14 @@ android {
         versionName = version
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        val server = providers.gradleProperty("ukiyo.server").get()
+        val server = providers.gradleProperty("ukiyo.publicOrigin").get().trimEnd('/')
+        val origin = URI(server)
+        require(origin.scheme == "https" && origin.host != null && origin.userInfo == null &&
+            origin.path.isEmpty() && origin.query == null && origin.fragment == null) {
+            "ukiyo.publicOrigin 应为 HTTPS 站点地址，例如 https://zolarly.site"
+        }
         buildConfigField("String", "DEFAULT_SERVER", "\"$server\"")
-        manifestPlaceholders["ukiyoHost"] = URI(server).host
+        manifestPlaceholders["ukiyoHost"] = origin.host
     }
 
     buildTypes {

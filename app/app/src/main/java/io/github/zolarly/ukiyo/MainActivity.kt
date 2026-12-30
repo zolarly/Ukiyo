@@ -44,6 +44,7 @@ import io.github.zolarly.ukiyo.login.LoginScreen
 import io.github.zolarly.ukiyo.net.Api
 import io.github.zolarly.ukiyo.net.ShareLink
 import io.github.zolarly.ukiyo.net.findShareLink
+import io.github.zolarly.ukiyo.net.parseAppLink
 import io.github.zolarly.ukiyo.receive.ReceiveTab
 import io.github.zolarly.ukiyo.receive.ReceiveViewModel
 import io.github.zolarly.ukiyo.send.SendScreen
@@ -219,7 +220,9 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent) {
         if (intent.action == Intent.ACTION_VIEW) {
-            intent.dataString?.let(::findShareLink)?.let(::openReceive)
+            val link = parseAppLink(intent.dataString ?: return, BuildConfig.DEFAULT_SERVER) ?: return
+            afterLogin = null
+            openReceive(link)
             return
         }
         val uris = when (intent.action) {

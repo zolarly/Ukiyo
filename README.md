@@ -21,11 +21,9 @@ go run .                              # 默认读取 ./config.json，可以用 -
 go test ./...                         # 测试用 miniredis，不需要真 Redis
 ```
 
-App 默认连接的服务器地址来自 `app/gradle.properties` 的 `ukiyo.server`（仓库里是占位值）。本机联调时把真实地址写进 `~/.gradle/gradle.properties`，会覆盖占位值且不进仓库：
+App 默认连接 `https://zolarly.site`。上传结果和「我发出的」都使用当前服务器地址和分享令牌生成链接，例如 `https://zolarly.site/s/<token>`。旧版保存的官方 IP 地址以及粘贴的旧 IP、www 链接会自动切到主域名，保留登录状态和分享令牌。
 
-```properties
-ukiyo.server=http://192.168.x.x:8090
-```
+本地打包和 GitHub 发布都从 `app/gradle.properties` 的 `ukiyo.publicOrigin` 读取默认地址和 App Links 域名。旧的 `ukiyo.server` 和 GitHub 环境变量 `UKIYO_SERVER` 不再生效。自建服务打包时可传入 `-Pukiyo.publicOrigin=https://share.example.com`。在 App 内也可以通过「我的 → 更换服务器」连接其他 HTTPS 站点。局域网 HTTP 联调请使用调试版。
 
 | 配置项 | 默认 | 说明 |
 |---|---|---|
@@ -43,9 +41,24 @@ ukiyo.server=http://192.168.x.x:8090
 
 升级已有部署时，请将实际使用的 `config.json` 中的 `max_upload_mb` 改为 `512`，保留原来的密钥和其他配置。同步更新后端和反向代理，代理的请求体上限至少应为文件额度加 1 MiB。只更新 App 无法提高服务器上限。
 
+## Android App Links
+
+安装通过域名验证的正式版后，点击 `https://zolarly.site/s/<22 位分享码>` 会打开接收页。官网首页、APK 和原文件下载地址仍交给浏览器处理。没有安装 App 时，分享页可直接在网页中使用。
+
+1. 从最终发布的 APK 读取签名证书指纹。使用 `apksigner verify --print-certs Ukiyo.apk` 输出中的 `Signer #1 certificate SHA-256 digest`，每两位用冒号分隔，字母大写。APK 文件本身的哈希只用于检查下载完整性。
+2. 在服务器现有的 `config.json` 中设置 `android_package` 为 `io.github.zolarly.ukiyo`，`android_cert_sha256` 为上述指纹。保留其他配置，重启后端。使用 Compose 时，在部署目录运行 `docker compose up -d --force-recreate --no-deps --wait server`。密钥库和密码应留在签名环境中。
+3. 检查 [域名验证文件](https://zolarly.site/.well-known/assetlinks.json)。请求应直接返回 HTTP 200 和 `application/json`，包名、指纹应与 APK 一致。Nginx 需将该路径转发到 Go 后端。沿用同一域名、包名和签名时，后续发版无需修改这份配置。
+
+安装正式版后可通过 ADB 重新触发验证，等待设备联网完成检查后再执行第二行。预期看到 `zolarly.site: verified`。最后从短信等应用点开真实的分享链接，确认进入接收页。
+
+```sh
+adb shell pm verify-app-links --re-verify io.github.zolarly.ukiyo
+adb shell pm get-app-links io.github.zolarly.ukiyo
+```
+
 ## 安卓 App 自动更新
 
-首次上线时，旧版用户需要手动下载一次 [Ukiyo.apk](https://github.com/zolarly/Ukiyo/releases/latest/download/Ukiyo.apk)，直接覆盖安装。**沿用之前发布 APK 的签名密钥**，包名保持 `io.github.zolarly.ukiyo`。签名不同的包无法直接覆盖。若以前发的是 Android Studio 的调试包，先核对签名，再安排迁移。不要把调试密钥当作长期发布密钥。
+首次上线时，旧版用户需要手动安装一次 [Ukiyo.apk](https://github.com/zolarly/Ukiyo/releases/latest/download/Ukiyo.apk)。从旧调试签名切换到新的正式签名时，先将需要保留的文件保存到相册，确认能重新登录，再卸载调试版并安装正式版。卸载会清除应用本地数据。后续更新沿用同一正式签名和包名 `io.github.zolarly.ukiyo`，即可覆盖安装。
 
 之后打开 App 会自动检查更新，检查成功后 24 小时内不再自动检查。也可以在「我的 → 检查更新」随时检查，无需登录。用户点「下载更新」后，App 会校验大小、SHA-256、包名、版本号和签名。首次安装可能需要在系统设置中允许 Ukiyo 安装应用，返回后在系统安装器中确认更新。覆盖安装会保留本地设置和登录数据，请先保存需要的接收文件。
 
@@ -57,7 +70,6 @@ ukiyo.server=http://192.168.x.x:8090
 
 | 类型 | 名称 | 值 |
 |---|---|---|
-| Variable | `UKIYO_SERVER` | 正式文件服务器的 HTTPS 地址，例如 `https://share.example.com`，末尾不带斜杠 |
 | Secret | `ANDROID_KEYSTORE_BASE64` | 原发布密钥库文件的 Base64 内容 |
 | Secret | `ANDROID_STORE_PASSWORD` | 密钥库密码 |
 | Secret | `ANDROID_KEY_ALIAS` | 签名密钥别名 |
@@ -132,7 +144,7 @@ location / {
 }
 ```
 
-运行 `sudo nginx -t && sudo systemctl reload nginx` 使配置生效。发布 App 时，把 `ukiyo.server` 设为已验证可访问的 HTTPS 地址。
+运行 `sudo nginx -t && sudo systemctl reload nginx` 使配置生效。后端根据代理传入的 `Host` 和 `X-Forwarded-Proto` 生成下载地址，部署时应保留外部域名和 HTTPS 协议。
 
 ## 部署（Linux + systemd + Caddy）
 

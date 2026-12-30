@@ -118,7 +118,8 @@ object Api {
                 }
             }
             .build()
-        val request = Request.Builder().url("${prefs.server}/api/shares").post(body).build()
+        val server = prefs.server
+        val request = Request.Builder().url("$server/api/shares").post(body).build()
         val text = authed.newCall(request).executeAsync().use { it.textOrThrow() }
         val json = try {
             JSONObject(text)
@@ -126,7 +127,8 @@ object Api {
             throw IOException("服务器响应格式不对", e)
         }
         return try {
-            CreatedShare(json.getString("url"), json.getInt("max_views"))
+            val link = ShareLink(server, json.getString("token"))
+            CreatedShare(link.url, json.getInt("max_views"))
         } catch (e: JSONException) {
             throw IOException("服务器响应格式不对", e)
         }
@@ -159,7 +161,7 @@ object Api {
         return try {
             val json = JSONObject(text)
             val files = json.getJSONArray("files")
-            (0 until files.length()).map { files.getJSONObject(it).getString("url") }
+            (0 until files.length()).map { canonicalUkiyoUrl(files.getJSONObject(it).getString("url")) }
         } catch (e: RuntimeException) {
             throw IOException("服务器响应格式不对", e)
         }
@@ -198,15 +200,17 @@ object Api {
     }
 
     suspend fun myShares(): List<MyShare> {
-        val request = Request.Builder().url("${prefs.server}/api/me/shares").build()
+        val server = prefs.server
+        val request = Request.Builder().url("$server/api/me/shares").build()
         val text = authed.newCall(request).executeAsync().use { it.textOrThrow() }
         return try {
             val array = JSONArray(text)
             (0 until array.length()).map { i ->
                 val o = array.getJSONObject(i)
+                val link = ShareLink(server, o.getString("token"))
                 MyShare(
-                    token = o.getString("token"),
-                    url = o.getString("url"),
+                    token = link.token,
+                    url = link.url,
                     count = o.getInt("count"),
                     expiresAt = OffsetDateTime.parse(o.getString("expires_at")).toInstant().toEpochMilli(),
                     maxViews = o.getInt("max_views"),

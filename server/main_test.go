@@ -526,8 +526,12 @@ func TestAssetLinks(t *testing.T) {
 		t.Fatalf("unconfigured: got %d, want 404", resp.StatusCode)
 	}
 	s.cfg.AndroidPackage = "io.github.zolarly.ukiyo"
-	s.cfg.AndroidCertSHA256 = "AA:BB"
+	fingerprint := strings.Repeat("AA:", 31) + "BB"
+	s.cfg.AndroidCertSHA256 = fingerprint
 	resp, body := get(t, url)
+	if got := resp.Header.Get("Content-Type"); got != "application/json" {
+		t.Fatalf("assetlinks content type: %q", got)
+	}
 	var links []struct {
 		Relation []string
 		Target   struct {
@@ -538,7 +542,7 @@ func TestAssetLinks(t *testing.T) {
 	}
 	if err := json.Unmarshal(body, &links); err != nil || resp.StatusCode != 200 || len(links) != 1 ||
 		links[0].Target.Namespace != "android_app" || links[0].Target.PackageName != "io.github.zolarly.ukiyo" ||
-		!slices.Equal(links[0].Target.Fingerprint, []string{"AA:BB"}) ||
+		!slices.Equal(links[0].Target.Fingerprint, []string{fingerprint}) ||
 		!slices.Equal(links[0].Relation, []string{"delegate_permission/common.handle_all_urls"}) {
 		t.Fatalf("assetlinks: %d %s", resp.StatusCode, body)
 	}
