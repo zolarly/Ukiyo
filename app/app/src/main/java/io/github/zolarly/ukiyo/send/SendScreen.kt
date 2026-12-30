@@ -86,7 +86,7 @@ private val viewOptions = listOf(1 to "1 次", 3 to "3 次", 5 to "5 次", 0 to 
 @Composable
 fun SendScreen(uris: List<Uri>, onPick: () -> Unit, onLogin: () -> Unit, vm: SendViewModel = viewModel()) {
     LaunchedEffect(uris) { if (uris.isNotEmpty()) vm.start(uris) }
-    val files by vm.files.collectAsStateWithLifecycle()
+    val files = vm.files
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.upload() }
@@ -117,7 +117,7 @@ fun SendScreen(uris: List<Uri>, onPick: () -> Unit, onLogin: () -> Unit, vm: Sen
                 tide = if (picking) 0f else tide,
                 modifier = Modifier.size(moonSize).align(Alignment.CenterHorizontally),
                 onClick = if (picking) onPick else null,
-                onClickLabel = "选择照片",
+                onClickLabel = "选择照片和视频",
             ) {
                 val s = state
                 when {
@@ -155,12 +155,27 @@ private fun Details(
 ) {
     val context = LocalContext.current
     val editable = state is UploadState.Idle || state is UploadState.Failed
+    val size = vm.size
     Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("共 ${formatSize(files.sumOf { it.size })}", style = MaterialTheme.typography.titleLarge, color = Moon, modifier = Modifier.weight(1f))
+            val summary = when {
+                size == null && state is UploadState.Failed -> "无法读取文件"
+                size == null -> "正在检查大小…"
+                size.overLimit && files.any { it.size < 0 } -> "已超过 ${size.limitMB} MB"
+                else -> "共 ${formatSize(size.bytes)}"
+            }
+            Text(summary, style = MaterialTheme.typography.titleLarge, color = Moon, modifier = Modifier.weight(1f))
             if (editable || state is UploadState.Done) {
                 TextAction(if (state is UploadState.Done) "再发一批" else "重新选择", onPick)
             }
+        }
+        if (editable && size != null) {
+            Text(
+                if (size.overLimit) "超过单次 ${size.limitMB} MB 上限，请减少文件后再发"
+                else "照片和视频合计每次最多 ${size.limitMB} MB",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (size.overLimit) Ember else Dim,
+            )
         }
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -175,7 +190,10 @@ private fun Details(
             }
         }
         when (state) {
-            UploadState.Idle -> GlowButton("上传并生成链接", startUpload, Modifier.fillMaxWidth(), enabled = files.isNotEmpty())
+            UploadState.Idle -> GlowButton(
+                "上传并生成链接", startUpload, Modifier.fillMaxWidth(),
+                enabled = files.isNotEmpty() && size != null && !size.overLimit,
+            )
             is UploadState.Uploading -> Text(
                 "可以离开 App，上传会在后台继续",
                 style = MaterialTheme.typography.bodyMedium,

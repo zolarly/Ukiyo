@@ -23,6 +23,9 @@ import (
 // ticketTTL is how long one "open" may keep downloading (and resuming) the files.
 const ticketTTL = 3 * time.Hour
 
+// Keep multipart headers and boundaries outside the file quota, but bound the whole request too.
+const multipartAllowance = 1 << 20
+
 var errViewsUsedUp = errors.New("views used up")
 
 type fileMeta struct {
@@ -42,10 +45,11 @@ type share struct {
 
 func (s *server) createShare(w http.ResponseWriter, r *http.Request, uid int64) {
 	ctx := r.Context()
-	// Oversized or unknown-length bodies count as the per-upload max; MaxBytesReader rejects the rest with 413.
+	limit := s.cfg.MaxUploadMB << 20
+	// Unknown-length uploads reserve the full file quota.
 	n := r.ContentLength
-	if n < 0 || n > s.cfg.MaxUploadMB<<20 {
-		n = s.cfg.MaxUploadMB << 20
+	if n < 0 || n > limit {
+		n = limit
 	}
 	if !s.reserve(n) {
 		http.Error(w, "storage full", http.StatusInsufficientStorage)
@@ -61,7 +65,7 @@ func (s *server) createShare(w http.ResponseWriter, r *http.Request, uid int64) 
 		http.Error(w, "daily upload quota used up", http.StatusTooManyRequests)
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, s.cfg.MaxUploadMB<<20)
+	r.Body = http.MaxBytesReader(w, r.Body, limit+multipartAllowance)
 	mr, err := r.MultipartReader()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -105,7 +109,8 @@ func (s *server) createShare(w http.ResponseWriter, r *http.Request, uid int64) 
 			http.Error(w, "storage error", http.StatusInternalServerError)
 			return
 		}
-		n, err := io.Copy(f, part)
+		// Read at most one extra byte to distinguish an exact fit from an oversized batch.
+		n, err := io.Copy(f, io.LimitReader(part, limit-total+1))
 		if cerr := f.Close(); err == nil {
 			err = cerr
 		}
@@ -114,6 +119,10 @@ func (s *server) createShare(w http.ResponseWriter, r *http.Request, uid int64) 
 			return
 		}
 		total += n
+		if total > limit {
+			http.Error(w, "upload too large", http.StatusRequestEntityTooLarge)
+			return
+		}
 		sh.Files = append(sh.Files, fileMeta{Name: part.FileName(), Type: part.Header.Get("Content-Type"), Size: n})
 	}
 	if len(sh.Files) == 0 {

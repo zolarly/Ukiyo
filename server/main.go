@@ -55,7 +55,7 @@ func (d *duration) UnmarshalJSON(b []byte) error {
 func loadConfig(path string) (config, error) {
 	cfg := config{
 		Addr: ":8080", DataDir: "data", TTL: duration{24 * time.Hour},
-		MaxUploadMB: 300, MaxTotalMB: 20000, DailyUploadMB: 2048,
+		MaxUploadMB: 512, MaxTotalMB: 20000, DailyUploadMB: 2048,
 		MaxViewsOptions: []int{0, 1, 3, 5}, RedisAddr: "127.0.0.1:6379",
 	}
 	f, err := os.Open(path)
@@ -103,7 +103,7 @@ func main() {
 		}
 	}()
 	log.Printf("ukiyo listening on %s, data in %s, ttl %s", cfg.Addr, cfg.DataDir, cfg.TTL.Duration)
-	// No ReadTimeout: a 300MB upload over a 3Mbps line legitimately takes minutes.
+	// No ReadTimeout: a large upload over a slow connection can take minutes.
 	srv := &http.Server{Addr: cfg.Addr, Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(srv.ListenAndServe())
 }
@@ -118,6 +118,9 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/login", s.login)
 	mux.HandleFunc("POST /api/auth/refresh", s.refresh)
 	mux.HandleFunc("POST /api/auth/logout", s.logout)
+	mux.HandleFunc("GET /api/upload-limit", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]int64{"max_upload_mb": s.cfg.MaxUploadMB})
+	})
 	mux.HandleFunc("POST /api/shares", s.requireUser(s.createShare))
 	mux.HandleFunc("GET /api/shares/{token}", s.shareJSON)
 	mux.HandleFunc("POST /api/shares/{token}/open", s.openJSON)

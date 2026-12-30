@@ -103,13 +103,13 @@ var sharePage = template.Must(template.New("share").Funcs(template.FuncMap{
 	"isImage": func(t string) bool { return inlineSafe(t) && strings.HasPrefix(t, "image/") },
 	"isVideo": func(t string) bool { return strings.HasPrefix(t, "video/") },
 }).Parse(pageHead + `{{if .Gone}}<p>{{.Gone}}</p>{{else}}
-{{if .WeChat}}<p class="tip">微信内无法下载原图，请点右上角「…」选择「在浏览器打开」。</p>{{end}}
+{{if .WeChat}}<p class="tip">微信内无法下载原文件，请点右上角「…」选择「在浏览器打开」。</p>{{end}}
 <p class="meta">{{len .Files}} 个文件 · {{.Left}}后自动销毁{{with .ViewsLeft}} · 还可查看 {{.}} 次{{end}}</p>
 {{if .Ticket}}{{range $i, $f := .Files}}<div class="item">
 {{if isImage $f.Type}}<img src="/s/{{$.Token}}/{{$i}}?ticket={{$.Ticket}}&inline" loading="lazy" alt="{{$f.Name}}" onerror="this.remove()">
 {{else if isVideo $f.Type}}<video src="/s/{{$.Token}}/{{$i}}?ticket={{$.Ticket}}&inline" controls preload="metadata"></video>{{end}}
 <div class="meta">{{$f.Name}} · {{mb $f.Size}}</div>
-<a href="/s/{{$.Token}}/{{$i}}?ticket={{$.Ticket}}" download="{{$f.Name}}">下载原图</a>
+<a href="/s/{{$.Token}}/{{$i}}?ticket={{$.Ticket}}" download="{{$f.Name}}">{{if isVideo $f.Type}}下载原视频{{else}}下载原图{{end}}</a>
 </div>{{end}}
 {{else}}{{range .Files}}<div class="meta">{{.Name}} · {{mb .Size}}</div>{{end}}
 <form method="post" action="/s/{{.Token}}/open"><button>查看</button></form>{{end}}

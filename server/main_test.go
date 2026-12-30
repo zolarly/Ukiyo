@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/textproto"
 	"os"
 	"path/filepath"
 	"slices"
@@ -156,7 +157,7 @@ func TestLoadConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.Addr != ":8080" || cfg.DataDir != "data" || cfg.TTL.Duration != 24*time.Hour ||
-		cfg.MaxUploadMB != 300 || cfg.MaxTotalMB != 20000 || cfg.DailyUploadMB != 2048 ||
+		cfg.MaxUploadMB != 512 || cfg.MaxTotalMB != 20000 || cfg.DailyUploadMB != 2048 ||
 		!slices.Equal(cfg.MaxViewsOptions, []int{0, 1, 3, 5}) || cfg.RedisAddr != "127.0.0.1:6379" {
 		t.Fatalf("defaults: %+v", cfg)
 	}
@@ -435,6 +436,60 @@ func TestMySharesAndDelete(t *testing.T) {
 	}
 	if resp, _ := do(t, "DELETE", api, nil, "Bearer", alice); resp.StatusCode != 404 {
 		t.Fatalf("delete twice: got %d, want 404", resp.StatusCode)
+	}
+}
+
+func TestMixedUploadLimit(t *testing.T) {
+	_, ts := newTestServer(t) // a 1 MiB limit keeps the boundary test small
+	access := register(t, ts.URL, "alice")
+	resp, data := get(t, ts.URL+"/api/upload-limit")
+	var limits struct {
+		MaxUploadMB int64 `json:"max_upload_mb"`
+	}
+	if resp.StatusCode != 200 || json.Unmarshal(data, &limits) != nil || limits.MaxUploadMB != 1 {
+		t.Fatalf("upload limit: %d %s", resp.StatusCode, data)
+	}
+
+	photo := bytes.Repeat([]byte{0xff}, 256<<10)
+	video := bytes.Repeat([]byte{0xab}, 768<<10)
+	send := func(clip []byte) (*http.Response, []byte) {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		mw.WriteField("max_views", "1")
+		for _, f := range []struct {
+			name, mime string
+			data       []byte
+		}{{"a.jpg", "image/jpeg", photo}, {"b.mp4", "video/mp4", clip}} {
+			part, err := mw.CreatePart(textproto.MIMEHeader{
+				"Content-Disposition": {`form-data; name="file"; filename="` + f.name + `"`},
+				"Content-Type":        {f.mime},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			part.Write(f.data)
+		}
+		mw.Close()
+		// Hide the length to exercise the Android client's chunked upload path.
+		return do(t, "POST", ts.URL+"/api/shares", io.MultiReader(&body), "Content-Type", mw.FormDataContentType(), "Bearer", access)
+	}
+	resp, data = send(video)
+	var created struct{ Token string }
+	if resp.StatusCode != 200 || json.Unmarshal(data, &created) != nil {
+		t.Fatalf("exact fit: %d %s", resp.StatusCode, data)
+	}
+	code, files := open(t, ts.URL, created.Token)
+	if code != 200 || len(files) != 2 {
+		t.Fatalf("open mixed share: %d %+v", code, files)
+	}
+	for i, want := range [][]byte{photo, video} {
+		resp, got := get(t, files[i].URL)
+		if resp.Header.Get("Content-Type") != []string{"image/jpeg", "video/mp4"}[i] || !bytes.Equal(got, want) {
+			t.Fatalf("changed type or bytes for %s", files[i].Name)
+		}
+	}
+	if resp, _ := send(append(video, 0)); resp.StatusCode != 413 {
+		t.Fatalf("one byte over: got %d, want 413", resp.StatusCode)
 	}
 }
 

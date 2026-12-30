@@ -55,7 +55,7 @@ class TransferService : Service() {
             clip == null -> stopSelf()
             else -> job = scope.launch {
                 val uris = (0 until clip.itemCount).map { clip.getItemAt(it).uri }
-                val result = upload(uris, maxViews)
+                val result = upload(uris, maxViews, intent.getLongExtra(EXTRA_TOTAL, 0L))
                 Transfers.upload.value = result
                 // 进度通知更新太快会被系统限流丢掉，换一个新通知显示结果
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -78,13 +78,13 @@ class TransferService : Service() {
         super.onDestroy()
     }
 
-    private suspend fun upload(uris: List<Uri>, maxViews: Int): UploadState = try {
+    private suspend fun upload(uris: List<Uri>, maxViews: Int, total: Long): UploadState = try {
         val files = withContext(Dispatchers.IO) { uris.map { contentResolver.describe(it) } }
         var shown = -1
-        val share = Api.createShare(contentResolver, files, maxViews) { sent, total ->
+        val share = Api.createShare(contentResolver, files, maxViews) { sent ->
             // 取消后 OkHttp 线程可能还会回调一次，不能把 Failed 改回 Uploading
             Transfers.upload.update { if (it is UploadState.Uploading) UploadState.Uploading(sent, total) else it }
-            // 有文件大小未知时 sent 会超过 total
+            // 相册报告的大小和实际读取的字节数可能有差异。
             val percent = if (total > 0) (sent * 100 / total).toInt().coerceAtMost(100) else 0
             if (percent != shown) {
                 shown = percent
@@ -123,15 +123,17 @@ class TransferService : Service() {
         private const val CHANNEL = "transfer"
         private const val ID = 1
         private const val EXTRA_MAX_VIEWS = "max_views"
+        private const val EXTRA_TOTAL = "total_bytes"
 
         /** 把 Uri 放进 ClipData 并带上读取授权，这样分享进来的页面关闭后，服务仍然能读这些文件。 */
-        fun start(context: Context, uris: List<Uri>, maxViews: Int) {
+        fun start(context: Context, uris: List<Uri>, maxViews: Int, total: Long) {
             val clip = ClipData.newRawUri(null, uris.first())
             uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
             val intent = Intent(context, TransferService::class.java).apply {
                 clipData = clip
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 putExtra(EXTRA_MAX_VIEWS, maxViews)
+                putExtra(EXTRA_TOTAL, total)
             }
             context.startForegroundService(intent)
         }

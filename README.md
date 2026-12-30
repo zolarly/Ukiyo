@@ -2,7 +2,9 @@
 
 原图跨机互传，24 小时后不留痕迹。
 
-发送方在 App 里注册登录后上传照片，得到一个链接，可以限制查看次数（1、3、5 次或不限）；收到链接的人免登录下载原图（字节不变，EXIF 与动态照片内嵌视频都保留）。24 小时后或次数用完后链接失效、文件删除。
+发送方在 App 里注册登录后，可以把照片和视频一起上传，生成一个链接并限制查看次数（1、3、5 次或不限）。接收方免登录下载原文件，照片和视频不压缩、不转码，保留 EXIF 与动态照片内嵌视频。24 小时后或次数用完后链接失效、文件删除。
+
+每批文件默认合计最多 512 MB（1 MB 按 1024 × 1024 字节计算）。选完文件后，App 会查询服务器上限，超限时提示重新选择并禁用上传。若查询失败，App 按 512 MB 预检，实际限制以服务器为准。
 
 ## 目录
 
@@ -31,13 +33,15 @@ ukiyo.server=http://192.168.x.x:8090
 | `addr` | `:8080` | 监听地址 |
 | `data_dir` | `data` | 文件和 `ukiyo.db`（SQLite）存放目录 |
 | `ttl` | `24h` | 保留时长 |
-| `max_upload_mb` | `300` | 单次上传上限 |
+| `max_upload_mb` | `512` | 单次上传所有文件的合计大小上限，另为 multipart 表单预留 1 MB |
 | `max_total_mb` | `20000` | data 目录总量上限，超过后拒绝上传（507） |
 | `daily_upload_mb` | `2048` | 每个账号每天的上传额度，超过后拒绝上传（429） |
 | `max_views_options` | `[0, 1, 3, 5]` | 上传时允许的查看次数，`0` 表示不限 |
 | `redis_addr` | `127.0.0.1:6379` | Redis 地址，启动时连不上直接退出 |
 | `android_package` | 空 | App 包名，用于 App Links |
 | `android_cert_sha256` | 空 | App 签名证书的 SHA-256 指纹，用于 App Links |
+
+升级已有部署时，请将实际使用的 `config.json` 中的 `max_upload_mb` 改为 `512`，保留原来的密钥和其他配置。同步更新后端和反向代理，代理的请求体上限至少应为文件额度加 1 MiB。只更新 App 无法提高服务器上限。
 
 ## 部署（Docker Compose + Nginx）
 
@@ -72,7 +76,7 @@ Go 后端只监听宿主机的 `127.0.0.1:8080`，Redis 仅在 Compose 网络内
 关闭上传请求缓冲后，文件可以直接流到后端，Nginx 无需先把整份上传暂存一遍。
 
 ```nginx
-client_max_body_size 300m;
+client_max_body_size 513m;
 
 location / {
     proxy_pass http://127.0.0.1:8080;
@@ -121,7 +125,7 @@ WantedBy=multi-user.target
 ```
 你的域名 {
 	request_body {
-		max_size 300MB
+		max_size 537919488
 	}
 	reverse_proxy 127.0.0.1:8080
 }
@@ -141,6 +145,7 @@ systemctl enable --now ukiyo && systemctl reload caddy
 | `POST` | `/api/auth/login` | 同上返回；用户名或密码错误 401；同 IP 15 分钟内失败 10 次后 429 |
 | `POST` | `/api/auth/refresh` | `{refresh_token}` → 新的一对令牌，旧的立即作废；无效 401 |
 | `POST` | `/api/auth/logout` | `{refresh_token}` → 204 |
+| `GET` | `/api/upload-limit` | 返回 `{"max_upload_mb":512}`，数值取自当前服务器配置 |
 | `POST` | `/api/shares` | 登录。multipart：`max_views`（可选，默认 `0` 不限）+ `file`（可多个）→ `{token, url, expires_at, max_views}`。依次检查：401 → 507 总量 → 429 每日额度 → 413 单次大小；`max_views` 不在可选项里 400 |
 | `GET` | `/api/shares/{token}` | `{files: [{name, type, size}], expires_at, max_views, views_left}`，不消耗次数，不含下载地址；不限次数时 `views_left` 为 `null`；不存在 404，次数用完 410 |
 | `POST` | `/api/shares/{token}/open` | 消耗一次 → `{ticket, files: [{name, type, size, url}]}`，`url` 带 `?ticket=`，3 小时有效；次数用完 410 |

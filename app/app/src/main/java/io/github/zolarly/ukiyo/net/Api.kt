@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -85,14 +86,26 @@ object Api {
         })
     }
 
+    // 旧服务器没有这个接口。查询失败时仍允许按默认上限选文件，由服务器最终校验。
+    suspend fun uploadLimitMB(): Long = withTimeoutOrNull(3_000) {
+        val request = Request.Builder().url("${prefs.server}/api/upload-limit").build()
+        try {
+            val text = client.newCall(request).executeAsync().use { it.textOrThrow() }
+            JSONObject(text).optLong("max_upload_mb").takeIf { it in 1..(Long.MAX_VALUE shr 20) }
+        } catch (_: IOException) {
+            null
+        } catch (_: JSONException) {
+            null
+        }
+    } ?: 512L
+
     suspend fun createShare(
         resolver: ContentResolver,
         files: List<LocalFile>,
         maxViews: Int,
-        onProgress: (sent: Long, total: Long) -> Unit,
+        onProgress: (sent: Long) -> Unit,
     ): CreatedShare {
         withContext(Dispatchers.IO) { auth.freshAccess() } ?: throw ApiException(401, "登录已失效")
-        val total = files.sumOf { it.size.coerceAtLeast(0) }
         val written = LongArray(files.size)
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("max_views", maxViews.toString())
@@ -100,7 +113,7 @@ object Api {
                 files.forEachIndexed { i, file ->
                     addFormDataPart("file", file.name, UriBody(resolver, file) { n ->
                         written[i] = n
-                        onProgress(written.sum(), total)
+                        onProgress(written.sum())
                     })
                 }
             }

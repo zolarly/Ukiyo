@@ -1,5 +1,6 @@
 {
   "data_dir": "/var/lib/ukiyo",
+  "max_upload_mb": 512,
   "redis_addr": "redis:6379",
   "jwt_secret": "",
   "android_package": "io.github.zolarly.ukiyo",
