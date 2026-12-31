@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for Ukiyo Android releases every Monday at 04:00 in China
+
+[Timer]
+OnCalendar=Mon *-*-* 04:00:00 Asia/Shanghai
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

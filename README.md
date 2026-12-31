@@ -146,6 +146,56 @@ location / {
 
 运行 `sudo nginx -t && sudo systemctl reload nginx` 使配置生效。后端根据代理传入的 `Host` 和 `X-Forwarded-Proto` 生成下载地址，部署时应保留外部域名和 HTTPS 协议。
 
+### 官网首页和 Android 安装包
+
+官网使用 `web/` 下的静态页面。生产环境由 Nginx 单独提供首页和安装包，分享页、App Links 和 API 继续转发给 Go。二维码指向 `https://zolarly.site/#download`，自建站点请同时更换二维码、规范网址和备案信息。
+
+从同一次 [GitHub 正式发布](https://github.com/zolarly/Ukiyo/releases/latest) 获取 `Ukiyo.apk` 和 `ukiyo.json`，用 Android SDK 的 `apksigner verify --print-certs` 核对签名证书和域名验证文件中的指纹。随后从项目根目录运行以下命令，三个文件路径按实际位置填写。
+
+```sh
+python deploy/build_site.py /tmp/Ukiyo.apk /tmp/ukiyo.json /tmp/index.html
+```
+
+脚本校验版本码、包大小和 SHA-256，从清单生成版本号和下载大小，并把图片、样式和交互一起写入单个 HTML 文件。官网的两个 Nginx 入口由下方的定时任务一起更新。不要直接覆盖链接指向的文件。
+
+```nginx
+root /var/www/zolarly.site;
+location = / {
+    try_files /index.html =404;
+    add_header Cache-Control "no-cache";
+}
+location = /index.html {
+    try_files $uri =404;
+    add_header Cache-Control "no-cache";
+}
+location = /ukiyo.apk {
+    alias /var/www/ukiyo-download/ukiyo.apk;
+    default_type application/vnd.android.package-archive;
+    add_header Content-Disposition 'attachment; filename="ukiyo.apk"';
+}
+```
+
+#### 官网每周同步
+
+生产服务器的 `ukiyo-site.timer` 每周一北京时间 04:00 检查 GitHub 最新正式版。关机错过的检查会在启动后补跑。App 内更新仍然直接读 GitHub，官网可能晚一周显示新版。手动检查会走相同的校验流程。
+
+```sh
+sudo systemctl start ukiyo-site.service
+systemctl list-timers ukiyo-site.timer
+journalctl -u ukiyo-site.service -n 30 --no-pager
+```
+
+同步任务以独立的 `ukiyo-site` 用户运行，无需 GitHub 令牌、SSH 凭据或签名私钥。先从最新清单获取版本号，再按固定标签下载，核验大小、SHA-256、签名证书、包名和包内版本。拒绝降级和同版本换包。文件没有变化时不重复下载 APK。网络故障会在本次运行内有限重试，失败时继续提供原版本。
+
+首次配置或迁移服务器时注意以下目录和权限。
+
+1. 安装 Python 3、curl、aapt、apksigner、Java 和系统 CA 证书。将 `deploy/build_site.py`、`deploy/sync_site.py` 与 `web/` 按仓库结构放在 `/opt/ukiyo-site/`，脚本和素材由 root 管理。只更新官网设计时，同步这些源文件并手动运行一次服务即可。
+2. 创建禁用交互登录的系统用户及同名组 `ukiyo-site`。让它独占写入 `/var/lib/ukiyo-site/`，目录权限为 0755。用核验过的正式版初始化其子目录 `release-seed/`，放入 `ukiyo.apk`、`ukiyo.json` 和上面生成的 `index.html`，文件权限为 0644。将同级的 `current` 软链接指向 `release-seed`。
+3. 将 `/var/www/zolarly.site/index.html` 和 `/var/www/ukiyo-download/ukiyo.apk` 分别软链接到 `/var/lib/ukiyo-site/current/` 下的同名文件。保留上面的精确路由，确认本机能通过 127.0.0.1 的 HTTPS 端口用域名 `zolarly.site` 访问两个入口。
+4. 将 `deploy/ukiyo-site.service` 和 `deploy/ukiyo-site.timer` 放到 `/etc/systemd/system/`，执行 `sudo systemctl daemon-reload`、`sudo systemctl enable --now ukiyo-site.timer`，再手动检查一次。
+
+任务会在同一文件系统准备好完整版本，切换 `current` 后通过本机 Nginx 校验页面和 APK。校验失败会恢复旧指向。成功后只保留当前版本，旧的 `release-*` 目录会自动删除。不要在该目录存放其他文件。Linux 下在仓库根目录执行 `python3 -B -m unittest discover -s deploy` 可以测试更新、回滚和清理。
+
 ## 部署（Linux + systemd + Caddy）
 
 ```sh

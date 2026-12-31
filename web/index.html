@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080d1d">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="用 Ukiyo 浮世分享原画质照片和视频。单次最高 512 MB，可限制查看次数，24 小时后自动过期。用 Android App 发送，对方用浏览器就能接收。">
+  <title>Ukiyo 浮世 · 照片与视频原画质分享</title>
+  <link rel="canonical" href="https://zolarly.site/">
+  <link rel="icon" type="image/svg+xml" href="orbit.svg">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body id="download">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></symbol>
+  <symbol id="qr" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h3v3h-3zm7 0v2m-7 5h2m5-2v2h-2"/></symbol>
+  <symbol id="android" viewBox="0 0 24 24">
+    <path d="m5.2 4 2.6 4.5m11-4.5-2.6 4.5" stroke-width="1.35"/>
+    <path fill="currentColor" stroke="none" fill-rule="evenodd" d="M.6 18C2 3.5 22 3.5 23.4 18ZM7 15a1.15 1.15 0 1 0 0-2.3A1.15 1.15 0 1 0 7 15m10 0a1.15 1.15 0 1 0 0-2.3A1.15 1.15 0 1 0 17 15"/>
+  </symbol>
+  <symbol id="git" viewBox="0 0 24 24">
+    <path stroke="none" fill="currentColor" d="M12 .6A11.7 11.7 0 0 0 8.3 23.4c.6.1.8-.25.8-.56v-2.2c-3.3.7-4-1.4-4-1.4-.53-1.37-1.3-1.74-1.3-1.74-1.08-.75.08-.73.08-.73 1.18.08 1.8 1.21 1.8 1.21 1.05 1.8 2.76 1.28 3.43.98.1-.77.4-1.28.75-1.58-2.62-.3-5.37-1.3-5.37-5.83 0-1.28.46-2.34 1.22-3.17-.12-.3-.54-1.5.12-3.13 0 0 1-.33 3.24 1.2a11.6 11.6 0 0 1 5.9 0C17.2 4.92 18.2 5.25 18.2 5.25c.65 1.63.24 2.83.12 3.13.76.83 1.22 1.9 1.22 3.17 0 4.54-2.76 5.52-5.38 5.82.42.36.8 1.08.8 2.18v3.29c0 .31.2.68.8.56A11.7 11.7 0 0 0 12 .6Z"/>
+  </symbol>
+  <linearGradient id="ice" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+    <stop stop-color="#eceaff"/><stop offset=".54" stop-color="#b7b3ff"/><stop offset="1" stop-color="#ffc8ae"/>
+  </linearGradient>
+</svg>
+<a class="skip" href="#main">跳到正文</a>
+<header class="wrap topbar">
+  <a href="#download" class="brand" aria-label="Ukiyo 浮世，回到首页">
+    <img width="42" height="42" src="orbit.svg" alt="">Ukiyo<span>浮世</span>
+  </a>
+  <nav id="navigation" aria-label="主导航">
+    <a href="#features">功能亮点</a>
+    <a href="#guide">使用指南</a>
+    <a href="#faq">常见问题</a>
+  </nav>
+  <div class="tools">
+    <a class="repo" href="https://github.com/zolarly/Ukiyo" target="_blank" rel="noopener noreferrer" aria-label="GitHub 项目源码（新窗口）">
+      <svg class="icon"><use href="#git"/></svg>GitHub
+    </a>
+    <a class="pill glass small" href="/ukiyo.apk" download="Ukiyo.apk">
+      <svg class="icon"><use href="#down"/></svg>下载 APK
+    </a>
+    <button type="button" class="menu" aria-label="导航菜单" aria-expanded="false" aria-controls="navigation">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+  <section class="hero" aria-labelledby="headline">
+    <img class="night" alt="" src="nightfall.webp" width="1817" height="866" fetchpriority="high">
+    <div class="wrap intro">
+      <h1 id="headline">分享原片，<br><span>限时可见。</span></h1>
+      <p>用一条链接分享原画质照片和视频。<br>24 小时后自动过期，接收无需登录。</p>
+      <div class="actions">
+        <a class="pill primary" href="/ukiyo.apk" download="Ukiyo.apk"><svg class="icon"><use href="#android"/></svg>下载 Android 版</a>
+        <button type="button" class="pill glass scan" aria-haspopup="dialog">
+          <svg class="icon"><use href="#qr"/></svg>扫码下载
+        </button>
+        <a class="pill glass install" href="#install">安装说明</a>
+      </div>
+      <div class="version">Android 10 及以上</div>
+    </div>
+  </section>
+  <section id="features" class="wrap features" aria-label="功能亮点">
+    <article>
+      <svg class="art" viewBox="0 0 48 48" aria-hidden="true">
+        <rect x="5" y="7" width="38" height="34" rx="8" fill="#b7b3ff" fill-opacity=".09"/>
+        <circle cx="16" cy="17.5" r="3.5"/>
+        <path d="M6 35 15 26a3 3 0 0 1 4 0l10 10m-6-6 9-10a3 3 0 0 1 4 0l7 7"/>
+      </svg>
+      <div><h2>原画质传输</h2><p>照片视频不压缩</p></div>
+    </article>
+    <article>
+      <svg class="art" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="m6 18 16 8a5 5 0 0 0 4 0l16-8a2 2 0 0 0 0-3.5l-16-8a5 5 0 0 0-4 0l-16 8A2 2 0 0 0 6 18Z" fill="#b7b3ff" fill-opacity=".13"/>
+        <path d="m5 25 17 8.5a5 5 0 0 0 4 0L43 25M5 33l17 8.5a5 5 0 0 0 4 0L43 33"/>
+      </svg>
+      <div><h2>单次 512 MB</h2><p>照片和视频可混选</p></div>
+    </article>
+    <article>
+      <svg class="art" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="19" fill="#b7b3ff" fill-opacity=".08"/>
+        <path d="M24 12v12l8 5M24 5v2M5 24h2m34 0h2M24 43v-2"/>
+      </svg>
+      <div><h2>24 小时有效</h2><p>随时可以提前销毁</p></div>
+    </article>
+    <article>
+      <svg class="art" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M3 24S10 10 24 10s21 14 21 14-7 14-21 14S3 24 3 24Z"/>
+        <circle cx="24" cy="24" r="7.6" fill="#b7b3ff" fill-opacity=".18"/>
+        <path d="M24 20a4 4 0 0 0-4 4"/>
+      </svg>
+      <div><h2>查看次数可控</h2><p>1 次、3 次、5 次或不限</p></div>
+    </article>
+  </section>
+  <section id="guide" class="wrap section guide" aria-labelledby="guide-title">
+    <div class="journey" aria-hidden="true">
+      <div class="orbit-line"></div>
+      <div class="fan">
+        <div class="photo flowers"></div>
+        <div class="photo peak"></div>
+        <div class="photo train"></div>
+      </div>
+    </div>
+    <div class="instructions">
+      <h2 id="guide-title" class="section-title">使用指南</h2>
+      <div class="switch" role="group" aria-label="选择操作">
+        <button type="button" aria-controls="send" aria-pressed="true">发送文件</button>
+        <button type="button" aria-controls="receive" aria-pressed="false">接收文件</button>
+      </div>
+      <ol id="send" aria-label="发送文件">
+        <li><h3>选择照片和视频</h3><p>登录 Ukiyo，在「发送」页选择原片。</p></li>
+        <li><h3>设置查看次数</h3><p>选好次数后，点「上传并生成链接」。</p></li>
+        <li><h3>把链接发给对方</h3><p>复制链接或直接分享，对方用浏览器就能接收。</p></li>
+      </ol>
+      <ol id="receive" aria-label="接收文件">
+        <li><h3>打开分享链接</h3><p>用浏览器打开，或在 Ukiyo 的「接收」页粘贴链接。</p></li>
+        <li><h3>确认文件，点「查看」</h3><p>先看列表不计次数。点「查看」才会用掉一次机会。</p></li>
+        <li><h3>保存原文件</h3><p>在网页逐个下载，或在 App 点「全部存进相册」。</p></li>
+      </ol>
+    </div>
+  </section>
+  <section id="faq" class="wrap section faq" aria-labelledby="faq-title">
+    <div>
+      <h2 id="faq-title" class="section-title">常见问题</h2>
+      <a class="subtle" href="https://github.com/zolarly/Ukiyo/issues" target="_blank" rel="noopener noreferrer">反馈问题<svg class="icon"><use href="#arrow"/></svg></a>
+    </div>
+    <div class="questions">
+      <details id="install">
+        <summary>如何安装和更新 Android 版？</summary>
+        <p>在 Android 10 或更高版本的手机上<a href="/ukiyo.apk" download="Ukiyo.apk">下载 APK</a>，下载完成后打开文件，按系统提示确认安装。如果微信内无法下载，请点右上角的「…」，选择「在浏览器打开」。</p>
+        <p>已有 Ukiyo 时，在「我的」里点「检查更新」。也可以从 <a href="https://github.com/zolarly/Ukiyo/releases/latest">GitHub 正式发布页</a>获取最新版本。</p>
+      </details>
+      <details>
+        <summary>没装 App，或用 iPhone，能接收吗？</summary>
+        <p>可以。用手机或电脑的浏览器打开分享链接，点「查看」就能下载原文件，无需注册。发送文件需要使用 Android 版并登录。</p>
+      </details>
+      <details>
+        <summary>512 MB 是每个文件的上限吗？</summary>
+        <p>同一条链接里的照片和视频合计最多 512 MB。超过时可以分几批发送，每批会生成一个独立的分享链接。</p>
+      </details>
+      <details>
+        <summary>什么时候会扣一次查看次数？</summary>
+        <p>打开链接看到文件列表时不计次数。点「查看」后整批算一次，逐个下载这批文件不会额外扣次数。次数用完后，其他人无法再次打开这批文件。</p>
+      </details>
+      <details>
+        <summary>能提前结束分享吗？</summary>
+        <p>可以。在「我的 → 我发出的」里找到这一条，点「提前销毁」并确认。分享最迟在创建 24 小时后过期。已经保存在收件人设备上的文件会保留。</p>
+      </details>
+      <details>
+        <summary>分享原片前需要注意什么？</summary>
+        <p>拿到链接的人都可能查看文件。原文件会保留拍摄时间、地点等已有信息。请先移除不想公开的信息，再把链接发给可信的收件人。</p>
+      </details>
+    </div>
+  </section>
+</main>
+<footer class="wrap">
+  <a class="brand" href="#download"><img src="orbit.svg" alt="" width="34" height="34">Ukiyo<span>浮世</span></a>
+  <div class="legal">自用工具站<a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">豫ICP备2026066792号-1</a></div>
+  <div class="links">
+    <a href="https://github.com/zolarly/Ukiyo">项目源码</a>
+    <a href="https://github.com/zolarly/Ukiyo/releases/latest">最新版本</a>
+    <a href="/ukiyo.apk" download="Ukiyo.apk">下载 APK</a>
+  </div>
+</footer>
+<dialog aria-labelledby="scan-title">
+  <form method="dialog"><button class="close" aria-label="关闭"><svg class="icon" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></form>
+  <h2 id="scan-title">扫码下载 Ukiyo</h2>
+  <p>用 Android 手机扫码打开官网</p>
+  <img src="scan.svg" alt="Ukiyo 官网下载二维码" width="216" height="216">
+  <a href="/ukiyo.apk" download="Ukiyo.apk">直接下载 APK<svg class="icon"><use href="#down"/></svg></a>
+</dialog>
+<script src="site.js"></script>
+</body>
+</html>
