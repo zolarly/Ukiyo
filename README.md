@@ -71,7 +71,7 @@ adb shell pm get-app-links io.github.zolarly.ukiyo
 | 类型 | 名称 | 值 |
 |---|---|---|
 | Secret | `ANDROID_KEYSTORE_BASE64` | 原发布密钥库文件的 Base64 内容 |
-| Secret | `ANDROID_STORE_PASSWORD` | 密钥库密码 |
+| Secret | `ANDROID_KEYSTORE_PASSWORD` | 密钥库密码，未设置时兼容原名称 `ANDROID_STORE_PASSWORD` |
 | Secret | `ANDROID_KEY_ALIAS` | 签名密钥别名 |
 | Secret | `ANDROID_KEY_PASSWORD` | 签名密钥密码，与库密码相同时也要填 |
 
