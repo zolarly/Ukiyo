@@ -13,8 +13,6 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,7 +55,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,8 +65,8 @@ import io.github.zolarly.ukiyo.net.describeError
 import io.github.zolarly.ukiyo.ui.Choices
 import io.github.zolarly.ukiyo.ui.GhostButton
 import io.github.zolarly.ukiyo.ui.GlowButton
-import io.github.zolarly.ukiyo.ui.MoonOrb
 import io.github.zolarly.ukiyo.ui.TextAction
+import io.github.zolarly.ukiyo.ui.TransferHero
 import io.github.zolarly.ukiyo.ui.panel
 import io.github.zolarly.ukiyo.ui.theme.Abyss
 import io.github.zolarly.ukiyo.ui.theme.Dim
@@ -82,7 +79,7 @@ import kotlinx.coroutines.withContext
 
 private val viewOptions = listOf(1 to "1 次", 3 to "3 次", 5 to "5 次", 0 to "不限")
 
-/** 发送页。还没选文件时整页只有一轮月亮；选好之后月亮缩到上方，上传时里面涨潮。 */
+/** 发送页。选好文件后星球缩到上方，潮水高度表示上传进度。 */
 @Composable
 fun SendScreen(uris: List<Uri>, onPick: () -> Unit, onLogin: () -> Unit, vm: SendViewModel = viewModel()) {
     LaunchedEffect(uris) { if (uris.isNotEmpty()) vm.start(uris) }
@@ -100,24 +97,20 @@ fun SendScreen(uris: List<Uri>, onPick: () -> Unit, onLogin: () -> Unit, vm: Sen
         }
     }
     val picking = uris.isEmpty() && state !is UploadState.Uploading
-    val settle = spring<Dp>(dampingRatio = 0.7f, stiffness = 160f)
-    val moonSize by animateDpAsState(if (picking) 280.dp else 184.dp, settle, label = "moon")
     val tide = when (val s = state) {
         is UploadState.Uploading -> if (s.total > 0) (s.sent.toFloat() / s.total).coerceAtMost(1f) else 0f
         is UploadState.Done -> 1f
         else -> 0f
     }
 
-    // 选文件前月亮正好在页面中心，背景里的光束就照在它上面
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val gap by animateDpAsState(if (picking) (maxHeight - 280.dp) / 2 else 12.dp, settle, label = "gap")
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Spacer(Modifier.height(gap))
-            MoonOrb(
-                tide = if (picking) 0f else tide,
-                modifier = Modifier.size(moonSize).align(Alignment.CenterHorizontally),
-                onClick = if (picking) onPick else null,
-                onClickLabel = "选择照片和视频",
+            TransferHero(
+                receive = false,
+                onTap = onPick,
+                availableHeight = this@BoxWithConstraints.maxHeight,
+                compact = !picking,
+                progress = tide,
             ) {
                 val s = state
                 when {
@@ -156,7 +149,7 @@ private fun Details(
     val context = LocalContext.current
     val editable = state is UploadState.Idle || state is UploadState.Failed
     val size = vm.size
-    Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Column(Modifier.fillMaxWidth().panel(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val summary = when {
                 size == null && state is UploadState.Failed -> "无法读取文件"
@@ -203,7 +196,7 @@ private fun Details(
             )
             is UploadState.Done -> {
                 val limit = if (state.share.maxViews > 0) "，限看 ${state.share.maxViews} 次" else ""
-                Column(Modifier.fillMaxWidth().panel(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("24 小时后销毁$limit", style = MaterialTheme.typography.bodyMedium, color = Gold)
                     SelectionContainer { Text(state.share.url, style = MaterialTheme.typography.bodyLarge, color = Moon) }
                 }

@@ -3,9 +3,9 @@ package io.github.zolarly.ukiyo.receive
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,13 +13,13 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,9 +34,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,9 +44,10 @@ import io.github.zolarly.ukiyo.net.ShareLink
 import io.github.zolarly.ukiyo.net.describeError
 import io.github.zolarly.ukiyo.ui.GhostButton
 import io.github.zolarly.ukiyo.ui.GlowButton
-import io.github.zolarly.ukiyo.ui.HorizonRadius
 import io.github.zolarly.ukiyo.ui.Incense
 import io.github.zolarly.ukiyo.ui.TextAction
+import io.github.zolarly.ukiyo.ui.TransferHero
+import io.github.zolarly.ukiyo.ui.panel
 import io.github.zolarly.ukiyo.ui.theme.Abyss
 import io.github.zolarly.ukiyo.ui.theme.Dim
 import io.github.zolarly.ukiyo.ui.theme.Ember
@@ -57,26 +55,22 @@ import io.github.zolarly.ukiyo.ui.theme.Lavender
 import io.github.zolarly.ukiyo.ui.theme.Moon
 import io.github.zolarly.ukiyo.ui.theme.Tide
 
-/** 接收页。没有链接时整页只有黑洞，点它就粘贴链接；有链接时显示这次分享。 */
 @Composable
-fun ReceiveTab(link: ShareLink?, onPaste: () -> Unit, onClose: () -> Unit) {
+fun ReceiveTab(link: ShareLink?, visible: Boolean, onPaste: () -> Unit, onClose: () -> Unit) {
     if (link == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier
-                    .size(HorizonRadius * 2)
-                    .clip(CircleShape)
-                    .clickable(onClickLabel = "粘贴链接", role = Role.Button, onClick = onPaste)
-                    .semantics { contentDescription = "粘贴好友发来的链接" },
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            TransferHero(
+                receive = true, onTap = onPaste, availableHeight = maxHeight,
+                modifier = Modifier.verticalScroll(rememberScrollState()),
             )
         }
     } else {
-        ReceiveScreen(link, onClose)
+        ReceiveScreen(link, visible, onClose)
     }
 }
 
 @Composable
-fun ReceiveScreen(link: ShareLink, onClose: () -> Unit, vm: ReceiveViewModel = viewModel()) {
+private fun ReceiveScreen(link: ShareLink, visible: Boolean, onClose: () -> Unit, vm: ReceiveViewModel = viewModel()) {
     DisposableEffect(link) {
         vm.open(link)
         onDispose { vm.close() }
@@ -84,7 +78,7 @@ fun ReceiveScreen(link: ShareLink, onClose: () -> Unit, vm: ReceiveViewModel = v
     val state by vm.state.collectAsStateWithLifecycle()
     when (val s = state) {
         ReceiveState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = Tide)
+            if (visible) CircularProgressIndicator(color = Tide)
         }
         is ReceiveState.Failed -> Column(Modifier.padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val info = describeError(s.error)
@@ -100,7 +94,7 @@ fun ReceiveScreen(link: ShareLink, onClose: () -> Unit, vm: ReceiveViewModel = v
             modifier = Modifier.fillMaxSize(),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.fillMaxWidth().panel(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("${s.items.size} 个文件", style = MaterialTheme.typography.headlineMedium, color = Moon)
@@ -108,10 +102,10 @@ fun ReceiveScreen(link: ShareLink, onClose: () -> Unit, vm: ReceiveViewModel = v
                         }
                         TextAction("关闭", onClose, Dim)
                     }
-                    Incense(s.info.expiresAt)
+                    Incense(s.info.expiresAt, visible)
                     if (!s.opened) {
                         s.info.viewsLeft?.let {
-                            Text("还能打开 $it 次。点「查看」会用掉 1 次，然后下载原图", style = MaterialTheme.typography.bodyMedium, color = Dim)
+                            Text("还能打开 $it 次。点「查看」会用掉 1 次，然后下载原文件", style = MaterialTheme.typography.bodyMedium, color = Dim)
                         }
                         GlowButton("查看", vm::view, Modifier.fillMaxWidth().padding(top = 6.dp), colors = listOf(Tide, Lavender))
                     }

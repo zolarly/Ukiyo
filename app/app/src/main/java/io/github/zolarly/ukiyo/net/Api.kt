@@ -184,15 +184,16 @@ object Api {
                     FileOutputStream(to, append).use { out ->
                         val buffer = ByteArray(64 * 1024)
                         var written = if (append) have else 0L
-                        onProgress(written)
+                        val progress = TransferProgress(written, onProgress)
                         while (true) {
                             ensureActive()
                             val n = input.read(buffer)
                             if (n == -1) break
                             out.write(buffer, 0, n)
                             written += n
-                            onProgress(written)
+                            progress.report(written)
                         }
+                        progress.report(written, finished = true)
                     }
                 }
             }
@@ -258,14 +259,37 @@ private class UriBody(
         input.use {
             val buffer = ByteArray(64 * 1024)
             var written = 0L
-            onWritten(0)
+            val progress = TransferProgress(0L, onWritten)
             while (true) {
                 val n = it.read(buffer)
                 if (n == -1) break
                 sink.write(buffer, 0, n)
                 written += n
-                onWritten(written)
+                progress.report(written)
             }
+            progress.report(written, finished = true)
         }
+    }
+}
+
+/** 每个文件立即报告起点和终点，中间每 200 毫秒最多刷新一次界面。 */
+internal class TransferProgress(
+    initial: Long,
+    private val onProgress: (Long) -> Unit,
+    private val now: () -> Long = System::nanoTime,
+) {
+    private var lastTime = now()
+    private var lastBytes = initial
+
+    init {
+        onProgress(initial)
+    }
+
+    fun report(bytes: Long, finished: Boolean = false) {
+        val time = now()
+        if (bytes == lastBytes || (!finished && time - lastTime < 200_000_000L)) return
+        lastTime = time
+        lastBytes = bytes
+        onProgress(bytes)
     }
 }

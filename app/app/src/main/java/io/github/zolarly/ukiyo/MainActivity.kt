@@ -15,7 +15,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -28,14 +27,17 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,8 +51,8 @@ import io.github.zolarly.ukiyo.receive.ReceiveTab
 import io.github.zolarly.ukiyo.receive.ReceiveViewModel
 import io.github.zolarly.ukiyo.send.SendScreen
 import io.github.zolarly.ukiyo.send.UploadState
-import io.github.zolarly.ukiyo.ui.SealBar
 import io.github.zolarly.ukiyo.ui.Sky
+import io.github.zolarly.ukiyo.ui.TabBar
 import io.github.zolarly.ukiyo.ui.pageMotion
 import io.github.zolarly.ukiyo.ui.theme.UkiyoTheme
 import io.github.zolarly.ukiyo.update.UpdateDialog
@@ -129,13 +131,14 @@ class MainActivity : ComponentActivity() {
                 // tab 和翻页互相同步：点底栏或收到链接时改 tab，翻页停稳后再写回 tab。
                 LaunchedEffect(tab) { pager.animateScrollToPage(tab) }
                 LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { tab = it } }
-                val upload by Transfers.upload.collectAsStateWithLifecycle()
+                val upload = Transfers.upload.collectAsStateWithLifecycle()
                 val loginOpen = afterLogin != null
-                val blur by animateDpAsState(if (loginOpen) 18.dp else 0.dp, label = "blur")
 
                 Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().blur(blur)) {
-                        Sky(position = { pager.currentPage + pager.currentPageOffsetFraction })
+                    Sky(position = { pager.currentPage + pager.currentPageOffsetFraction })
+                    // 保留传输页的状态，登录时跳过整层绘制和无障碍焦点。
+                    val pages = if (loginOpen) Modifier.clearAndSetSemantics {}.drawWithContent {} else Modifier
+                    Box(Modifier.fillMaxSize().then(pages)) {
                         // 三页都常驻（beyondViewportPageCount = 2），翻走时不会销毁接收页、打断下载。
                         HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 2) { page ->
                             Box(
@@ -152,11 +155,14 @@ class MainActivity : ComponentActivity() {
                                         onPick = ::pickMedia,
                                         onLogin = { afterLogin = {} },
                                     )
-                                    RECEIVE -> ReceiveTab(receiving, onPaste = ::pasteLink, onClose = { receiving = null })
+                                    RECEIVE -> ReceiveTab(
+                                        receiving, visible = pager.settledPage == RECEIVE && !loginOpen,
+                                        onPaste = ::pasteLink, onClose = { receiving = null },
+                                    )
                                     else -> MineScreen(
                                         prefs,
                                         account,
-                                        visible = pager.settledPage == MINE,
+                                        visible = pager.settledPage == MINE && !loginOpen,
                                         onLogin = { afterLogin = {} },
                                         onAccountChange = { account = prefs.username },
                                         onCheckUpdates = { updates.checkForUpdates() },
@@ -164,13 +170,13 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        SealBar(
+                        TabBar(
                             pager,
                             onSelect = { tab = it },
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .navigationBarsPadding()
-                                .padding(start = 48.dp, end = 48.dp, bottom = 16.dp),
+                                .padding(start = 28.dp, end = 28.dp, bottom = 16.dp),
                         )
                     }
                     AnimatedVisibility(
@@ -192,7 +198,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 UpdateDialog(updates) { receiving != null && receiver.busy }
-                val uploading = upload is UploadState.Uploading
+                val uploading by remember { derivedStateOf { upload.value is UploadState.Uploading } }
                 BackHandler(enabled = loginOpen || tab != SEND || (sending.isNotEmpty() && !uploading)) {
                     when {
                         loginOpen -> afterLogin = null
